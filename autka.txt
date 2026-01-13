@@ -1,0 +1,144 @@
+﻿#include <iostream>
+#include <ncurses.h>
+#include <cstdlib>//biblioteka umożliwająca kożystanie z liczb pseudolosowych
+using namespace std;
+class Obiekty{
+    public:
+    string name;
+    int wysokosc;
+    int szerokosc;
+    bool aktywny;
+    Obiekty(string n){
+        name=n;
+        this->wysokosc=0;
+        this->szerokosc=0;
+        this->aktywny=0;
+    }
+    Obiekty(string n, int wys, int sz){
+        name=n;
+        wysokosc=wys;
+        szerokosc=sz;
+        this->aktywny=0;
+    }
+};
+
+
+class gracz:public Obiekty{
+    public:
+    int hp;
+    gracz(string n, int wys, int sz):Obiekty(n, wys, sz){
+        hp = 3;
+    }
+    void losuj(Obiekty &o, int szansa){
+        if(!o.aktywny && rand()%szansa==0){
+            o.wysokosc=0;
+            o.szerokosc=rand()%szerokosc;
+            o.aktywny=true;
+        }
+    }
+    int aktualizuj(Obiekty &o,int pas){
+        int spowolnienie=0;
+        if(o.wysokosc==wysokosc-1 && o.szerokosc==pas){
+            if(o.name=="o" && hp<3) hp++;
+            if(o.name=="K") hp--;
+        }
+        o.wysokosc++;
+        if(o.wysokosc>=wysokosc){
+            o.aktywny=false;
+        }
+        return spowolnienie;
+    }
+   
+    void gra(gracz &g){
+        initscr();// rozpoczecie dziaalnia bilbioteki ncurses
+        nodelay(stdscr, TRUE); // getch() nie blokuje dzialania kodu
+        noecho();// nie wyswietlanie inputów
+        
+        bool start=false;
+        bool instrukcja=TRUE;
+        int pas_auta=szerokosc/2;
+        int punkty=0;
+        int predkosc_gry=250;
+        
+        
+        Obiekty paczek("o");
+        Obiekty kamien("K");
+         while (!start) {
+            clear();
+            printw("=== INSTRUKCJA ===\n");
+            printw("a - lewo, d - prawo\n");
+            printw("q - wyjscie\n");
+            printw("K - kamien (-1 HP)\n");
+            printw("o - paczek (+1 HP)\n");
+            printw("punkty zdowyasz za omijanie kamieni\n");
+            printw("\nNacisnij R, aby rozpoczac gre\n");
+            refresh();
+
+
+            int key = getch();
+            if(key=='r' || key=='R') start = true;
+            if(key=='q' || key=='Q') break;
+
+
+            napms(100);
+        }
+        while(start){
+        
+            clear();
+            
+            losuj(paczek,50);
+            losuj(kamien,1);
+            // RYSOWANIE DROGI I OBIEKTÓW
+            for(int i=0; i<wysokosc; i++){       
+                printw("|");                   
+    
+                for(int x=0; x<szerokosc; x++){   
+                    if(i==wysokosc-1 && x==pas_auta){  
+                        printw("S");
+                    }else if(paczek.aktywny && i==paczek.wysokosc && x==paczek.szerokosc){
+                        printw("o");
+                    }else if(kamien.aktywny && i==kamien.wysokosc && x==kamien.szerokosc){
+                        printw("K");
+                    }else
+                        printw(" ");
+                }
+                printw("|\n");
+            }
+            // STEROWANIE
+            int key=getch();//interakcje z klawiszami w czasie rzeczywistym
+            if(key=='q') start=false;
+            if(key=='a' && pas_auta>0) pas_auta--;
+            if(key=='d' && pas_auta<szerokosc-1) pas_auta++;
+            
+            // ZLICZANIE PUNKTÓW
+            if(kamien.wysokosc==wysokosc-1 && kamien.szerokosc!=pas_auta)punkty++;
+            
+            //GUI
+            printw("HP: %d(max 3) Punkty: %d",g.hp,punkty);
+
+
+            refresh();
+            // KONTAKT Z OBIEKTAMI
+            aktualizuj(paczek,pas_auta);
+            aktualizuj(kamien,pas_auta);
+            
+            // KONIEC GRY
+            if(g.hp==0){
+                clear();
+                printw("KONIEC GRY - PRZEGRALES");
+                refresh();
+                napms(3000);//ekran koncowy(3 secundy)
+                break;
+            }
+        
+            napms(predkosc_gry); //prędkość gry
+            }
+        
+        endwin();
+    }
+};
+int main()
+{
+    gracz g("test",6,5);
+    g.gra(g);
+}
